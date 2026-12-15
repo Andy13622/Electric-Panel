@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HDT Series Panel Heater — 2D/3D Parametric CAD &amp; Quotation Suite V3</title>
+  <title>HDT Series Panel Heater — 2D/3D Parametric CAD &amp; Quotation Suite V5</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -80,6 +80,26 @@
     input[type="range"] {
       accent-color: #b45309;
     }
+    /* Print / Save-as-PDF Quotation Sheet */
+    #printQuoteSheet {
+      display: none;
+    }
+    @media print {
+      body > *:not(#printQuoteSheet) {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #printQuoteSheet {
+        display: block !important;
+        padding: 16px 24px;
+        color: #0f172a;
+        background: #ffffff;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-[#fdf8dc]">
@@ -88,12 +108,12 @@
   <header class="bg-[#1e293b] text-white border-b border-slate-700 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40">
     <div class="flex items-center gap-3">
       <div class="w-9 h-9 rounded-lg bg-amber-400/20 border border-amber-300/50 flex items-center justify-center font-bold text-amber-300 tracking-tight">
-        V3
+        V5
       </div>
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">ELECTRIC PANEL HEATER CAD &amp; QUOTATION SUITE</h1>
-          <span class="text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40 font-mono-tab font-semibold">V3.0 · 1:1 mm</span>
+          <span class="text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40 font-mono-tab font-semibold">V5.0 · 1:1 mm</span>
         </div>
         <p class="text-[11px] text-slate-300">HDT-23 Series Parametric Engineering Configurator · 230V~50Hz · IP24 · CE / ErP / RoHS / REACH</p>
       </div>
@@ -495,6 +515,9 @@
     <span id="toastText">Action completed</span>
   </div>
 
+  <!-- PRINTABLE QUOTATION SHEET (VISIBLE ONLY DURING PRINT / SAVE AS PDF) -->
+  <div id="printQuoteSheet"></div>
+
   <script>
     // ============================================================================
     // 1. EXTRACTED SPREADSHEET DATABASE (ALL 5 MODELS - CLEAN ENGLISH)
@@ -533,7 +556,7 @@
           2000: { w: 903, d: 108, h: 455, packW: 950, packD: 145, packH: 505, price: 55.00 }
         },
         competitor: {
-          brand: 'Bonar',
+          brand: 'B',
           summary: 'Metal panel heater, X-shaped aluminum element, LCD display, energy meter, WiFi optional (+$3)',
           tiers: {
             1000: { dims: '540×85×430 mm', price: 33.00 },
@@ -558,7 +581,7 @@
           2000: { w: 903, d: 108, h: 455, packW: 950, packD: 145, packH: 505, price: 55.00 }
         },
         competitor: {
-          brand: 'Davos',
+          brand: 'D',
           summary: 'White metal panel, X-shape aluminum element, Digital LCD touch switch, IP24, WiFi HA (+$3.5)',
           tiers: {
             1000: { dims: '540×85×430 mm', price: 32.48 },
@@ -600,7 +623,7 @@
           2000: { w: 822, d: 90, h: 580, packW: 867, packD: 135, packH: 625, price: 89.80 }
         },
         competitor: {
-          brand: 'Bonar (Cast Fin)',
+          brand: 'B (Cast Fin)',
           summary: 'Die casting aluminum fins, Ceramic core element, TFT LED display, Tuya/Smartlife optional (+$3.3)',
           tiers: {
             1000: { dims: '495×83×580 mm', price: 85.00 },
@@ -717,11 +740,12 @@
     // ============================================================================
     let dimensionHitboxes = [];
 
-    function render2DCAD(canvas = document.getElementById('canvas2D'), overrideState = null, compactMode = false) {
+    function render2DCAD(canvas = document.getElementById('canvas2D'), overrideState = null, compactMode = false, explicitSize = null) {
       const s = overrideState || state;
+      const theme = s.sheetTheme || state.sheetTheme;
       const geo = computeHeaterGeometry(s);
-      const dpr = window.devicePixelRatio || 1;
-      const rect = canvas.getBoundingClientRect();
+      const dpr = explicitSize ? 1 : (window.devicePixelRatio || 1);
+      const rect = explicitSize || canvas.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
 
       canvas.width = Math.round(rect.width * dpr);
@@ -744,7 +768,7 @@
       const scaleY = (ch - margin * 2) / totalModelH;
       const pxPerMm = Math.min(scaleX, scaleY);
 
-      if (!compactMode) {
+      if (!compactMode && !explicitSize) {
         document.getElementById('cadScaleLabel').textContent = `1 px = ${(1 / pxPerMm).toFixed(2)} mm · ${geo.w}×${geo.d}×${geo.h} mm`;
       }
 
@@ -775,7 +799,7 @@
       } else {
         ctx.fillStyle = '#ffffff';
       }
-      ctx.strokeStyle = state.sheetTheme === 'navy' ? '#e2e8f0' : '#0f172a';
+      ctx.strokeStyle = theme === 'navy' ? '#e2e8f0' : '#0f172a';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.roundRect(fx, fy, frontW, frontH, radPx);
@@ -839,7 +863,7 @@
         ctx.restore();
       }
 
-      ctx.fillStyle = state.sheetTheme === 'navy' ? '#94a3b8' : '#64748b';
+      ctx.fillStyle = theme === 'navy' ? '#94a3b8' : '#64748b';
       ctx.font = '600 10px Inter, sans-serif';
       ctx.fillText('FRONT ELEVATION', fx, fy - 7);
       ctx.restore();
@@ -880,7 +904,7 @@
       const bodyLeft = sx + sideWall;
       const bodyRight = bodyLeft + sideD - bulgePx;
       ctx.fillStyle = geo.model.panelStyle === 'black-glass' ? '#1e293b' : '#ffffff';
-      ctx.strokeStyle = state.sheetTheme === 'navy' ? '#e2e8f0' : '#0f172a';
+      ctx.strokeStyle = theme === 'navy' ? '#e2e8f0' : '#0f172a';
       ctx.lineWidth = 1.6;
 
       ctx.beginPath();
@@ -896,7 +920,7 @@
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = state.sheetTheme === 'navy' ? '#94a3b8' : '#64748b';
+      ctx.fillStyle = theme === 'navy' ? '#94a3b8' : '#64748b';
       ctx.font = '600 10px Inter, sans-serif';
       ctx.fillText('RIGHT PROFILE', sx, sy - 7);
       ctx.restore();
@@ -919,7 +943,7 @@
         const planTop = ty + sideWall;
         const planBot = planTop + sideD - bulgePx;
         ctx.fillStyle = geo.model.panelStyle === 'black-glass' ? '#1e293b' : '#ffffff';
-        ctx.strokeStyle = state.sheetTheme === 'navy' ? '#e2e8f0' : '#0f172a';
+        ctx.strokeStyle = theme === 'navy' ? '#e2e8f0' : '#0f172a';
         ctx.lineWidth = 1.5;
 
         ctx.beginPath();
@@ -946,7 +970,7 @@
           ctx.stroke();
         }
 
-        ctx.fillStyle = state.sheetTheme === 'navy' ? '#94a3b8' : '#64748b';
+        ctx.fillStyle = theme === 'navy' ? '#94a3b8' : '#64748b';
         ctx.font = '600 10px Inter, sans-serif';
         ctx.fillText('TOP PLAN VIEW', tx, ty - 6);
         ctx.restore();
@@ -955,16 +979,16 @@
       // ------------------------------------------------------------------------
       // ARCHITECTURAL DIMENSION LINES (SLASH TICKS + INTERACTIVE PILLS)
       // ------------------------------------------------------------------------
-      drawArchDimension(ctx, fx, fy - 22, fx + frontW, fy - 22, `${geo.w} mm`, 'w', !overrideState);
-      drawArchDimension(ctx, fx - 22, fy, fx - 22, fy + frontH, `${geo.h} mm`, 'h', !overrideState);
-      drawArchDimension(ctx, sx + sideWall, sy + frontH + 22, sx + sideWall + sideD, sy + frontH + 22, `${geo.d} mm`, 'd', !overrideState);
+      drawArchDimension(ctx, fx, fy - 22, fx + frontW, fy - 22, `${geo.w} mm`, 'w', !overrideState, theme);
+      drawArchDimension(ctx, fx - 22, fy, fx - 22, fy + frontH, `${geo.h} mm`, 'h', !overrideState, theme);
+      drawArchDimension(ctx, sx + sideWall, sy + frontH + 22, sx + sideWall + sideD, sy + frontH + 22, `${geo.d} mm`, 'd', !overrideState, theme);
     }
 
-    function drawArchDimension(ctx, x1, y1, x2, y2, label, paramKey, interactive) {
+    function drawArchDimension(ctx, x1, y1, x2, y2, label, paramKey, interactive, theme = state.sheetTheme) {
       ctx.save();
-      const strokeCol = state.sheetTheme === 'navy' ? '#38bdf8' : '#b45309';
-      const pillBg = state.sheetTheme === 'navy' ? '#0f172a' : '#fffbeb';
-      const pillText = state.sheetTheme === 'navy' ? '#7dd3fc' : '#92400e';
+      const strokeCol = theme === 'navy' ? '#38bdf8' : '#b45309';
+      const pillBg = theme === 'navy' ? '#0f172a' : '#fffbeb';
+      const pillText = theme === 'navy' ? '#7dd3fc' : '#92400e';
 
       ctx.strokeStyle = strokeCol;
       ctx.fillStyle = strokeCol;
@@ -1532,14 +1556,375 @@
 
     }
 
+    // ============================================================================
+    // 8B. SELF-CONTAINED A4 PDF QUOTATION GENERATOR (PURE JS PDF 1.4)
+    // ============================================================================
+    function sanitizePdfText(str) {
+      return String(str)
+        .replace(/\u2014|\u2013/g, '-')
+        .replace(/\u00d7/g, 'x')
+        .replace(/\u00b7/g, '|')
+        .replace(/\u00b0/g, ' deg')
+        .replace(/[^\x20-\x7E]/g, ' ')
+        .replace(/\\/g, '\\\\')
+        .replace(/\(/g, '\\(')
+        .replace(/\)/g, '\\)');
+    }
+
+    function fitPdfText(str, maxChars) {
+      const s = String(str);
+      return s.length > maxChars ? s.slice(0, maxChars - 3) + '...' : s;
+    }
+
+    function strToPdfBytes(str) {
+      const arr = new Uint8Array(str.length);
+      for (let i = 0; i < str.length; i++) {
+        arr[i] = str.charCodeAt(i) & 0xff;
+      }
+      return arr;
+    }
+
+    function dataUrlToJpegBytes(dataUrl) {
+      const b64 = dataUrl.split(',')[1];
+      const bin = atob(b64);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return u8;
+    }
+
+    async function renderImageSrcToJpeg(src, bgColor = '#ffffff') {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const w = Math.max(1, img.naturalWidth || img.width || 400);
+          const h = Math.max(1, img.naturalHeight || img.height || 260);
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = bgColor;
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve({
+            bytes: dataUrlToJpegBytes(c.toDataURL('image/jpeg', 0.92)),
+            width: w,
+            height: h
+          });
+        };
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+    }
+
+    function render2DCadToJpeg(s) {
+      const w = 720, h = 440;
+      const cadCanvas = document.createElement('canvas');
+      render2DCAD(cadCanvas, { ...s, sheetTheme: 'yellow' }, false, { width: w, height: h });
+
+      const comp = document.createElement('canvas');
+      comp.width = w;
+      comp.height = h;
+      const ctx = comp.getContext('2d');
+      ctx.fillStyle = '#fdf8dc';
+      ctx.fillRect(0, 0, w, h);
+      // Subtle engineering grid lines matching drafting sheet
+      ctx.strokeStyle = 'rgba(180, 140, 40, 0.14)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx <= w; gx += 20) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+      }
+      for (let gy = 0; gy <= h; gy += 20) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+      }
+      ctx.drawImage(cadCanvas, 0, 0, w, h);
+      return {
+        bytes: dataUrlToJpegBytes(comp.toDataURL('image/jpeg', 0.92)),
+        width: w,
+        height: h
+      };
+    }
+
+    function assemblePdf14(contentStreamStr, images) {
+      const chunks = [];
+      let offset = 0;
+      const pushBytes = (u8) => { chunks.push(u8); offset += u8.length; };
+      const pushStr = (s) => pushBytes(strToPdfBytes(s));
+
+      pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+      const offsets = [0];
+      const beginObj = (id) => { offsets[id] = offset; pushStr(id + ' 0 obj\n'); };
+      const endObj = () => pushStr('\nendobj\n');
+
+      beginObj(1); pushStr('<< /Type /Catalog /Pages 2 0 R >>'); endObj();
+      beginObj(2); pushStr('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'); endObj();
+
+      const xObjDict = images.map((im, idx) => '/' + im.name + ' ' + (8 + idx) + ' 0 R').join(' ');
+      beginObj(3);
+      pushStr('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Contents 7 0 R /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >> /XObject << ' + xObjDict + ' >> >> >>');
+      endObj();
+
+      beginObj(4); pushStr('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'); endObj();
+      beginObj(5); pushStr('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'); endObj();
+      beginObj(6); pushStr('<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>'); endObj();
+
+      const streamBytes = strToPdfBytes(contentStreamStr);
+      beginObj(7);
+      pushStr('<< /Length ' + streamBytes.length + ' >>\nstream\n');
+      pushBytes(streamBytes);
+      pushStr('\nendstream');
+      endObj();
+
+      images.forEach((im, idx) => {
+        beginObj(8 + idx);
+        pushStr('<< /Type /XObject /Subtype /Image /Width ' + im.width + ' /Height ' + im.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.bytes.length + ' >>\nstream\n');
+        pushBytes(im.bytes);
+        pushStr('\nendstream');
+        endObj();
+      });
+
+      const xrefStart = offset;
+      const totalObjs = 8 + images.length;
+      pushStr('xref\n0 ' + totalObjs + '\n');
+      pushStr('0000000000 65535 f \n');
+      for (let id = 1; id < totalObjs; id++) {
+        pushStr(String(offsets[id]).padStart(10, '0') + ' 00000 n \n');
+      }
+      pushStr('trailer\n<< /Size ' + totalObjs + ' /Root 1 0 R >>\nstartxref\n' + xrefStart + '\n%%EOF\n');
+
+      const out = new Uint8Array(offset);
+      let p = 0;
+      for (const c of chunks) { out.set(c, p); p += c.length; }
+      return new Blob([out], { type: 'application/pdf' });
+    }
+
+    async function generateQuotePDFBlob(s = state) {
+      const geo = computeHeaterGeometry(s);
+      const pricing = computePricing(s);
+      const sku = geo.model.skus[s.power];
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      const catSrc = s.customRefImageSrc || CATALOG_IMAGES[s.modelId];
+      const catJpg = await renderImageSrcToJpeg(catSrc, '#ffffff');
+      const cadJpg = render2DCadToJpeg(s);
+
+      const PAGE_H = 841.89;
+      const yTop = (y) => (PAGE_H - y).toFixed(2);
+      const ops = [];
+      const setFill = (r, g, b) => ops.push((r / 255).toFixed(3) + ' ' + (g / 255).toFixed(3) + ' ' + (b / 255).toFixed(3) + ' rg');
+      const setStroke = (r, g, b) => ops.push((r / 255).toFixed(3) + ' ' + (g / 255).toFixed(3) + ' ' + (b / 255).toFixed(3) + ' RG');
+      const fillRect = (x, y, w, h) => ops.push(x.toFixed(2) + ' ' + (PAGE_H - y - h).toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re f');
+      const strokeRect = (x, y, w, h, lw = 0.7) => {
+        ops.push(lw + ' w');
+        ops.push(x.toFixed(2) + ' ' + (PAGE_H - y - h).toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re S');
+      };
+      const drawLine = (x1, y1, x2, y2, lw = 0.5) => ops.push(lw + ' w ' + x1.toFixed(2) + ' ' + yTop(y1) + ' m ' + x2.toFixed(2) + ' ' + yTop(y2) + ' l S');
+      const drawText = (x, y, text, font = 'F1', size = 8.5) => {
+        ops.push('BT /' + font + ' ' + size + ' Tf ' + x.toFixed(2) + ' ' + yTop(y) + ' Td (' + sanitizePdfText(text) + ') Tj ET');
+      };
+      const drawRightText = (rx, y, text, font = 'F1', size = 8.5) => {
+        const clean = sanitizePdfText(text);
+        const wFactor = font === 'F3' ? 0.60 : (font === 'F2' ? 0.55 : 0.51);
+        const estW = clean.length * size * wFactor;
+        drawText(rx - estW, y, text, font, size);
+      };
+      const drawFittedImage = (imName, imgObj, bx, by, bw, bh) => {
+        const sc = Math.min(bw / imgObj.width, bh / imgObj.height);
+        const dw = imgObj.width * sc;
+        const dh = imgObj.height * sc;
+        const ix = bx + (bw - dw) / 2;
+        const iy = by + (bh - dh) / 2;
+        ops.push('q ' + dw.toFixed(2) + ' 0 0 ' + dh.toFixed(2) + ' ' + ix.toFixed(2) + ' ' + (PAGE_H - iy - dh).toFixed(2) + ' cm /' + imName + ' Do Q');
+      };
+
+      // 1. Header Banner
+      setFill(30, 41, 59); fillRect(36, 28, 523.28, 66);
+      setFill(255, 255, 255); drawText(48, 52, 'ELECTRIC PANEL HEATER - FORMAL FOB QUOTATION', 'F2', 13.5);
+      setFill(203, 213, 225); drawText(48, 70, 'HDT-23 Series Parametric CAD & Quotation Suite V5.0  |  230V~50Hz  |  IP24  |  CE / ErP / RoHS / REACH', 'F1', 8.0);
+      setFill(252, 211, 77); drawRightText(547, 52, 'SKU: ' + sku, 'F3', 10.0);
+      setFill(226, 232, 240); drawRightText(547, 70, 'Quote Date: ' + todayStr, 'F1', 8.0);
+
+      // 2. 4 KPI Summary Cards
+      const kpis = [
+        { label: 'MODEL SERIES', val: geo.model.id, sub: geo.model.columnRef, bg: [255, 253, 245], br: [229, 222, 184], vc: [15, 23, 42] },
+        { label: 'POWER RATING', val: s.power + 'W', sub: '230V~50Hz | IP24', bg: [255, 253, 245], br: [229, 222, 184], vc: [15, 23, 42] },
+        { label: 'UNIT FOB PRICE', val: '$' + pricing.unitFob.toFixed(2) + ' USD', sub: 'Configured Unit', bg: [255, 251, 235], br: [217, 119, 6], vc: [146, 64, 14] },
+        { label: 'TOTAL ORDER (' + s.qty.toLocaleString() + ' pcs)', val: '$' + pricing.totalFob.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), sub: 'FOB USD Total', bg: [236, 253, 245], br: [16, 185, 129], vc: [6, 78, 59] }
+      ];
+      kpis.forEach((k, i) => {
+        const kx = 36 + i * 133.07;
+        setFill(...k.bg); fillRect(kx, 106, 124.07, 46);
+        setStroke(...k.br); strokeRect(kx, 106, 124.07, 46, 0.9);
+        setFill(100, 116, 139); drawText(kx + 8, 120, fitPdfText(k.label, 24), 'F2', 6.8);
+        setFill(...k.vc); drawText(kx + 8, 136, fitPdfText(k.val, 16), 'F2', 11.0);
+        setFill(100, 116, 139); drawText(kx + 8, 147, fitPdfText(k.sub, 24), 'F1', 6.8);
+      });
+
+      // 3. Visual Reference + 2D CAD Cards
+      const images = [];
+      setFill(30, 41, 59); fillRect(36, 164, 248, 18);
+      setFill(255, 255, 255); drawText(44, 176, 'ORIGINAL CATALOGUE IMAGE (' + geo.model.id + ')', 'F2', 7.8);
+      setFill(255, 255, 255); fillRect(36, 182, 248, 158);
+      setStroke(203, 213, 225); strokeRect(36, 182, 248, 158, 0.7);
+      if (catJpg) {
+        images.push({ name: 'ImCat', ...catJpg });
+        drawFittedImage('ImCat', catJpg, 42, 188, 236, 146);
+      }
+
+      setFill(30, 41, 59); fillRect(294, 164, 265.28, 18);
+      setFill(255, 255, 255); drawText(302, 176, '1:1 PARAMETRIC 2D CAD (' + geo.w + 'x' + geo.d + 'x' + geo.h + ' mm)', 'F2', 7.8);
+      setFill(253, 248, 220); fillRect(294, 182, 265.28, 158);
+      setStroke(203, 213, 225); strokeRect(294, 182, 265.28, 158, 0.7);
+      if (cadJpg) {
+        images.push({ name: 'ImCad', ...cadJpg });
+        drawFittedImage('ImCad', cadJpg, 298, 186, 257.28, 150);
+      }
+
+      // 4. Technical Specification & Packing Summary Table
+      let sy = 354;
+      setFill(30, 41, 59); fillRect(36, sy, 523.28, 20);
+      setFill(255, 255, 255); drawText(44, sy + 13.5, 'TECHNICAL SPECIFICATION & PACKING DETAILS', 'F2', 8.5);
+      sy += 20;
+
+      const specRows = [
+        ['Model Range / SKU', geo.model.rangeLabel + '  (Selected: ' + sku + ')'],
+        ['Body / Construction', geo.model.construction],
+        ['Operating Modes', geo.model.modesText],
+        ['Display & Smart Controls', geo.model.displayType + ' | P1/P2/P3, 7-day timer, Open window, Child lock'],
+        ['Heating Core Element', pricing.coreObj.name + ' (' + pricing.coreObj.desc + ')'],
+        ['Unit Dimensions (W x D x H)', geo.w + ' x ' + geo.d + ' x ' + geo.h + ' mm  (Wall Offset: ' + geo.wallOffset + ' mm, Edge R: ' + geo.radius + ' mm)'],
+        ['Packing Carton (W x D x H)', geo.packW + ' x ' + geo.packD + ' x ' + geo.packH + ' mm  (' + geo.cartonCbm.toFixed(4) + ' CBM/ctn)'],
+        ['Container Loading Est.', '~' + geo.load20GP.toLocaleString() + ' pcs / 20GP   |   ~' + geo.load40HQ.toLocaleString() + ' pcs / 40HQ'],
+        ['Plug & Compliance', (s.bsPlug ? 'UK BS 1363 Fused Plug (+$1.00/ea)' : 'Standard EU Plug (Included)') + '  |  IP24 | CE | ErP | RoHS | REACH']
+      ];
+      specRows.forEach((row, idx) => {
+        const rh = 19;
+        setFill(idx % 2 === 0 ? 255 : 250, idx % 2 === 0 ? 253 : 246, idx % 2 === 0 ? 245 : 228);
+        fillRect(36, sy, 523.28, rh);
+        setStroke(229, 222, 184);
+        strokeRect(36, sy, 523.28, rh, 0.5);
+        drawLine(184, sy, 184, sy + rh, 0.5);
+        setFill(51, 65, 85); drawText(44, sy + 12.5, fitPdfText(row[0], 30), 'F2', 7.8);
+        setFill(15, 23, 42); drawText(192, sy + 12.5, fitPdfText(row[1], 96), 'F1', 7.4);
+        sy += rh;
+      });
+
+      // 5. FOB Price Breakdown Table
+      let py = sy + 14;
+      setFill(30, 41, 59); fillRect(36, py, 523.28, 20);
+      setFill(255, 255, 255); drawText(44, py + 13.5, 'FOB QUOTATION PRICE BREAKDOWN (USD)', 'F2', 8.5);
+      py += 20;
+
+      // Table column headers
+      setFill(250, 242, 200); fillRect(36, py, 523.28, 18);
+      setStroke(229, 222, 184); strokeRect(36, py, 523.28, 18, 0.6);
+      setFill(30, 41, 59);
+      drawText(44, py + 12, 'Configuration Item', 'F2', 7.8);
+      drawText(224, py + 12, 'Specification / Option Status', 'F2', 7.8);
+      drawRightText(549, py + 12, 'Unit Price (USD)', 'F2', 7.8);
+      py += 18;
+
+      const priceRows = [
+        ['Base Heater Unit (' + s.power + 'W)', sku + ' | ' + geo.model.id + ' Series', '$' + pricing.basePrice.toFixed(2)],
+        ['Heating Core Element', pricing.coreObj.name, pricing.coreObj.cost > 0 ? '+$' + pricing.coreObj.cost.toFixed(2) : '$0.00 (Incl.)'],
+        ['WiFi Module (Tuya / Smart App)', s.wifi ? 'Included (Remote thermostat & weekly schedule)' : 'Not selected', s.wifi ? '+$' + pricing.wifiCost.toFixed(2) : '$0.00'],
+        ['OEM Packaging Printing', s.oem ? 'Included (Custom brand giftbox & carton print)' : 'Standard factory carton', s.oem ? '+$' + pricing.oemCost.toFixed(2) : '$0.00'],
+        ['UK BS 1363 Fused Plug', s.bsPlug ? 'Included (All models UK 3-pin fused plug)' : 'Standard EU Plug (Not selected)', s.bsPlug ? '+$' + pricing.bsCost.toFixed(2) : '$0.00']
+      ];
+      priceRows.forEach((row, idx) => {
+        const rh = 19;
+        setFill(idx % 2 === 0 ? 255 : 252, idx % 2 === 0 ? 255 : 250, idx % 2 === 0 ? 255 : 240);
+        fillRect(36, py, 523.28, rh);
+        setStroke(229, 222, 184); strokeRect(36, py, 523.28, rh, 0.5);
+        setFill(15, 23, 42); drawText(44, py + 12.5, fitPdfText(row[0], 34), 'F2', 7.8);
+        setFill(71, 85, 105); drawText(224, py + 12.5, fitPdfText(row[1], 48), 'F1', 7.8);
+        setFill(15, 23, 42); drawRightText(549, py + 12.5, row[2], 'F3', 8.0);
+        py += rh;
+      });
+
+      // Unit FOB Subtotal bar
+      setFill(254, 243, 199); fillRect(36, py, 523.28, 22);
+      setStroke(217, 119, 6); strokeRect(36, py, 523.28, 22, 0.8);
+      setFill(146, 64, 14);
+      drawText(44, py + 14.5, 'CONFIGURED UNIT FOB PRICE', 'F2', 9.0);
+      drawRightText(549, py + 14.5, '$' + pricing.unitFob.toFixed(2) + ' USD / pc', 'F3', 9.5);
+      py += 24;
+
+      // Total Order Value bar
+      setFill(30, 41, 59); fillRect(36, py, 523.28, 24);
+      setFill(255, 255, 255);
+      drawText(44, py + 15.5, 'TOTAL ORDER VALUE (' + s.qty.toLocaleString() + ' units)', 'F2', 9.5);
+      setFill(252, 211, 77);
+      drawRightText(549, py + 15.5, '$' + pricing.totalFob.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' USD', 'F3', 10.5);
+
+      // 6. Footer
+      setStroke(203, 213, 225); drawLine(36, 792, 559.28, 792, 0.6);
+      setFill(100, 116, 139);
+      drawText(36, 806, 'Generated by HDT Series Panel Heater CAD & Quotation Suite V5.0  |  All dimensions 1:1 mm  |  FOB USD', 'F1', 7.5);
+      drawRightText(559.28, 806, 'Page 1 of 1', 'F1', 7.5);
+
+      return assemblePdf14(ops.join('\n'), images);
+    }
+
+    function populatePrintQuoteSheet(s = state) {
+      const geo = computeHeaterGeometry(s);
+      const pricing = computePricing(s);
+      const sku = geo.model.skus[s.power];
+      const catSrc = s.customRefImageSrc || CATALOG_IMAGES[s.modelId];
+      const cadJpgCanvas = document.createElement('canvas');
+      render2DCAD(cadJpgCanvas, { ...s, sheetTheme: 'yellow' }, false, { width: 640, height: 390 });
+      const cadDataUrl = cadJpgCanvas.toDataURL('image/png');
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      document.getElementById('printQuoteSheet').innerHTML = `
+        <div style="font-family: Inter, sans-serif; color: #0f172a; max-width: 780px; margin: 0 auto;">
+          <div style="background:#1e293b; color:#fff; padding:14px 18px; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:16px; font-weight:700;">ELECTRIC PANEL HEATER — FORMAL FOB QUOTATION</div>
+              <div style="font-size:11px; color:#cbd5e1; margin-top:2px;">HDT-23 Series Parametric CAD &amp; Quotation Suite V5.0 · 230V~50Hz · IP24 · CE / ErP / RoHS / REACH</div>
+            </div>
+            <div style="text-align:right; font-family:JetBrains Mono, monospace;">
+              <div style="font-size:13px; font-weight:700; color:#fcd34d;">${sku}</div>
+              <div style="font-size:10px; color:#e2e8f0;">Date: ${todayStr}</div>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
+            <div style="border:1px solid #cbd5e1; border-radius:6px; padding:8px; text-align:center;">
+              <div style="font-size:10px; font-weight:700; color:#475569; margin-bottom:4px;">ORIGINAL CATALOGUE IMAGE (${geo.model.id})</div>
+              <img src="${catSrc}" style="max-height:150px; margin:0 auto; object-fit:contain;" />
+            </div>
+            <div style="border:1px solid #cbd5e1; border-radius:6px; padding:8px; text-align:center; background:#fdf8dc;">
+              <div style="font-size:10px; font-weight:700; color:#475569; margin-bottom:4px;">1:1 PARAMETRIC 2D CAD (${geo.w}×${geo.d}×${geo.h} mm)</div>
+              <img src="${cadDataUrl}" style="max-height:150px; margin:0 auto; object-fit:contain;" />
+            </div>
+          </div>
+          <table style="width:100%; border-collapse:collapse; margin-top:12px; font-size:11px;">
+            <tr style="background:#1e293b; color:#fff;"><th colspan="2" style="text-align:left; padding:6px 10px;">TECHNICAL SPECIFICATION &amp; PACKING</th></tr>
+            <tr><td style="border:1px solid #e2e8f0; padding:5px 10px; font-weight:600; width:34%;">Model / Construction</td><td style="border:1px solid #e2e8f0; padding:5px 10px;">${sku} (${geo.model.id}) — ${geo.model.construction}</td></tr>
+            <tr><td style="border:1px solid #e2e8f0; padding:5px 10px; font-weight:600;">Unit / Packing (W×D×H)</td><td style="border:1px solid #e2e8f0; padding:5px 10px;">${geo.w}×${geo.d}×${geo.h} mm / ${geo.packW}×${geo.packD}×${geo.packH} mm (${geo.load20GP} / ${geo.load40HQ} pcs)</td></tr>
+            <tr><td style="border:1px solid #e2e8f0; padding:5px 10px; font-weight:600;">Operating Modes / Display</td><td style="border:1px solid #e2e8f0; padding:5px 10px;">${geo.model.modesText} · ${geo.model.displayType}</td></tr>
+          </table>
+          <table style="width:100%; border-collapse:collapse; margin-top:12px; font-size:11px;">
+            <tr style="background:#1e293b; color:#fff;"><th style="text-align:left; padding:6px 10px;">FOB PRICE BREAKDOWN</th><th style="text-align:right; padding:6px 10px;">USD</th></tr>
+            <tr><td style="border:1px solid #e2e8f0; padding:5px 10px;">Base Heater Unit (${s.power}W)</td><td style="border:1px solid #e2e8f0; padding:5px 10px; text-align:right;">$${pricing.basePrice.toFixed(2)}</td></tr>
+            <tr><td style="border:1px solid #e2e8f0; padding:5px 10px;">Heating Core (${pricing.coreObj.name})</td><td style="border:1px solid #e2e8f0; padding:5px 10px; text-align:right;">+$${pricing.coreObj.cost.toFixed(2)}</td></tr>
+            <tr><td style="border:1px solid #e2e8f0; padding:5px 10px;">WiFi Module (Tuya / Smart App)</td><td style="border:1px solid #e2e8f0; padding:5px 10px; text-align:right;">+$${pricing.wifiCost.toFixed(2)}</td></tr>
+            <tr><td style="border:1px solid #e2e8f0; padding:5px 10px;">OEM Packaging Printing</td><td style="border:1px solid #e2e8f0; padding:5px 10px; text-align:right;">+$${pricing.oemCost.toFixed(2)}</td></tr>
+            <tr><td style="border:1px solid #e2e8f0; padding:5px 10px;">UK BS 1363 Fused Plug (${s.bsPlug ? 'Included' : 'Standard EU Plug'})</td><td style="border:1px solid #e2e8f0; padding:5px 10px; text-align:right;">+$${pricing.bsCost.toFixed(2)}</td></tr>
+            <tr style="background:#fef3c7; font-weight:700;"><td style="border:1px solid #d97706; padding:6px 10px;">CONFIGURED UNIT FOB PRICE</td><td style="border:1px solid #d97706; padding:6px 10px; text-align:right;">$${pricing.unitFob.toFixed(2)} USD</td></tr>
+            <tr style="background:#1e293b; color:#fff; font-weight:700;"><td style="padding:7px 10px;">TOTAL ORDER VALUE (${s.qty.toLocaleString()} units)</td><td style="padding:7px 10px; text-align:right; color:#fcd34d;">$${pricing.totalFob.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</td></tr>
+          </table>
+        </div>
+      `;
+    }
+
     function openQuoteExportModal() {
       const geo = computeHeaterGeometry(state);
       const pricing = computePricing(state);
       const modal = document.getElementById('appModal');
-      document.getElementById('modalTitle').textContent = 'Electric Panel Heater — Formal FOB Quotation Summary (V3)';
+      document.getElementById('modalTitle').textContent = 'Electric Panel Heater — Formal FOB Quotation Summary (V5)';
 
       const quoteText = [
-        `ELECTRIC PANEL HEATER — FOB QUOTATION SUMMARY (V3.0)`,
+        `ELECTRIC PANEL HEATER — FOB QUOTATION SUMMARY (V5.0)`,
         `Model SKU: ${geo.model.skus[state.power]} (${geo.model.id} Series)`,
         `Construction: ${geo.model.construction}`,
         `Electrical & Rating: 230V~50Hz, ${state.power}W, IP24, Ceramic/Configured Core`,
@@ -1575,10 +1960,18 @@
             </div>
           </div>
           <pre id="quotePlaintext" class="p-4 rounded-xl bg-slate-900 text-slate-100 font-mono-tab text-xs leading-relaxed overflow-x-auto">${quoteText}</pre>
+          <div class="text-[11px] text-slate-600 bg-[#faf2c8]/60 border border-[#e5deb8] rounded-lg px-3 py-2">
+            PDF export generates an A4 quotation sheet containing the catalogue image, 1:1 2D CAD orthographic drawing, technical specs, and itemized FOB breakdown.
+          </div>
         </div>
       `;
 
       document.getElementById('modalFooter').innerHTML = `
+        <button id="btnDownloadPdf" class="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Download PDF
+        </button>
+        <button id="btnPrintQuote" class="px-4 py-1.5 rounded-lg bg-[#1e293b] hover:bg-slate-700 text-white text-xs font-semibold">Print / Save PDF</button>
         <button id="btnCopyQuote" class="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">Copy Quotation Text</button>
         <button id="btnDownloadCsv" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Download CSV</button>
         <button id="modalDoneBtn" class="px-4 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold">Close</button>
@@ -1586,6 +1979,23 @@
       modal.classList.remove('hidden');
 
       document.getElementById('modalDoneBtn').addEventListener('click', () => modal.classList.add('hidden'));
+      document.getElementById('btnDownloadPdf').addEventListener('click', async () => {
+        try {
+          const pdfBlob = await generateQuotePDFBlob(state);
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(pdfBlob);
+          link.download = `Panel_Heater_Quote_${geo.model.skus[state.power]}_V5.pdf`;
+          link.click();
+          showToast(`PDF quotation downloaded (${geo.model.skus[state.power]})`);
+        } catch (err) {
+          console.error(err);
+          showToast('PDF generation failed — try Print / Save PDF');
+        }
+      });
+      document.getElementById('btnPrintQuote').addEventListener('click', () => {
+        populatePrintQuoteSheet(state);
+        setTimeout(() => window.print(), 80);
+      });
       document.getElementById('btnCopyQuote').addEventListener('click', () => {
         const ta = document.createElement('textarea');
         ta.value = quoteText;
@@ -1603,7 +2013,7 @@
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = `Panel_Heater_Quote_${geo.model.skus[state.power]}_V3.csv`;
+        link.download = `Panel_Heater_Quote_${geo.model.skus[state.power]}_V5.csv`;
         link.click();
         showToast('CSV quotation downloaded');
       });
@@ -1789,7 +2199,7 @@
         const blob = new Blob([dxf], { type: 'application/dxf' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = `${geo.model.skus[state.power]}_1to1_mm_V3.dxf`;
+        link.download = `${geo.model.skus[state.power]}_1to1_mm_V5.dxf`;
         link.click();
         showToast(`Exported 1:1 mm DXF (${geo.model.skus[state.power]})`);
       });
